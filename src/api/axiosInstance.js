@@ -1,32 +1,38 @@
-import axios from 'axios';
+
+import axios from "axios";
 
 const api = axios.create({
-  baseURL: 'https://sienna-mink-167883.hostingersite.com/api', // Replace with your actual backend port/URL
+  baseURL:
+    process.env.REACT_APP_API_BASE_URL ||
+    "https://sienna-mink-167883.hostingersite.com/api",
   headers: {
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
   },
 });
 
-// Request Interceptor: Attach JWT token if it exists
+// Attach JWT token to API requests
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
+    const token = localStorage.getItem("token");
+
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+
     return config;
   },
   (error) => Promise.reject(error)
 );
 
-// Response Interceptor: Handle global errors (e.g. 401 Unauthorized)
+// Handle unauthorized responses
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
+    if (error.response?.status === 401) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
     }
+
     return Promise.reject(error);
   }
 );

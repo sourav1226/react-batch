@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard'
 import Batches from './pages/Batches'
 import BatchCreate from './pages/BatchCreate'
 import BatchShow from './pages/BatchShow'
+import StudentDetails from './pages/StudentDetails';
 import Attendance from './pages/Attendance'
 import Schedules from './pages/Schedules'
 import Notices from './pages/Notices'
@@ -22,6 +23,9 @@ function App() {
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Routes>
+        {/* 2 lines below are for testing purposes only */}
+        <Route path="/admin/students" element={<AdminStudents />} />
+        <Route path="/admin/students/:id" element={<StudentDetails />} />
         <Route path="/" element={<Index />} />
         <Route path="/login" element={<Login />} />
         <Route path="/dashboard" element={<Dashboard />} />
