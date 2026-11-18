@@ -4,6 +4,10 @@ export const getBatchSchedules = async (batchId) => {
   const response = await api.get(`/batches/${batchId}/schedules`);
   return response.data;
 };
+export const getAdminTrainers = async () => {
+  const response = await api.get("/admin/trainers");
+  return response.data;
+};
 export const getBatchScheduleCalendar = async (batchId) => {
   const response = await api.get(`/batches/${batchId}/schedules/calendar`);
   return response.data;
@@ -89,5 +93,25 @@ export const downloadStudyMaterial = async (materialId) => {
     }
   );
 
+  return response.data;
+};
+export const getAllBatches = async () => {
+  const response = await api.get("/batches");
+  return response.data;
+};
+export const getCreateBatchData = async () => {
+  const response = await api.get("/batches/create");
+  return response.data;
+};
+export const createBatch = async (batchData) => {
+  const response = await api.post("/batches", batchData);
+  return response.data;
+};
+export const getBatchById = async (batchId) => {
+  const response = await api.get(`/batches/${batchId}`);
+  return response.data;
+};
+export const getEditBatchData = async (batchId) => {
+  const response = await api.get(`/batches/${batchId}/edit`);
   return response.data;
 };
