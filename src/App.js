@@ -17,6 +17,7 @@ import AdminStudents from './pages/AdminStudents'
 import AdminLogs from './pages/AdminLogs'
 import AdminStatus from './pages/AdminStatus'
 import AllLinks from './pages/AllLinks'
+import RolesPermissions from './pages/RolesPermissions';
 
 function App() {
   return (
@@ -40,6 +41,7 @@ function App() {
         <Route path="/admin/status" element={<AdminStatus />} />
         <Route path="/all-links" element={<AllLinks />} />
         <Route path="*" element={<Index />} />
+        <Route path="/admin/roles" element={<RolesPermissions />} />
       </Routes>
     </BrowserRouter>
   );
