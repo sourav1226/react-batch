@@ -1,18 +1,62 @@
-import React, { useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import Sidebar from '../components/Sidebar'
 import "./Notifications.css"
+import {
+  getUnreadNotificationCount,
+  markAllNotificationsRead as markAllNotificationsReadApi,
+  markNotificationRead as markNotificationReadApi,
+} from '../api/notificationsApi'
+
 function Notifications() {
     const [allRead,setAllRead]=useState(false);
     const [showToast, setShowToast] = useState(false);
-  function markAllNotificationsRead() {
-    setAllRead(true);
-    setShowToast(true);
+    const [unreadCount, setUnreadCount] = useState(null);
+    const [notificationId, setNotificationId] = useState('');
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
 
-    setTimeout(() => {
-        setShowToast(false);
-    }, 3500);
-}
+  const loadUnreadCount = useCallback(async () => {
+    try {
+      const result = await getUnreadNotificationCount();
+      setUnreadCount(result);
+      setError('');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || requestError.message || 'Could not load unread notification count.');
+    }
+  }, []);
 
+  useEffect(() => { loadUnreadCount(); }, [loadUnreadCount]);
+
+  async function markAllNotificationsRead() {
+    setLoading(true);
+    setError('');
+    try {
+      await markAllNotificationsReadApi();
+      setAllRead(true);
+      setShowToast(true);
+      await loadUnreadCount();
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || requestError.message || 'Could not mark notifications as read.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function markOneNotificationRead(event) {
+    event.preventDefault();
+    if (!notificationId.trim()) return;
+    setLoading(true);
+    setError('');
+    try {
+      await markNotificationReadApi(encodeURIComponent(notificationId.trim()));
+      setNotificationId('');
+      await loadUnreadCount();
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || requestError.message || 'Could not mark this notification as read.');
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <>
@@ -42,11 +86,22 @@ function Notifications() {
               <h6 className="m-0 fw-bold" style={{color:"#1e293b"}}>
                 <i className="bi bi-bell me-2" style={{color:"#4f46e5"}}></i>Notification Feed
               </h6>
-              <button className="btn btn-sm" style={{background:"#f1f5f9"  ,color:"#475569" ,borderRadius:"8px",fontWeight:"600"}} onClick={markAllNotificationsRead}>
+              <span className="badge bg-primary">Unread: {unreadCount === null ? '—' : JSON.stringify(unreadCount)}</span>
+              <button className="btn btn-sm" disabled={loading} style={{background:"#f1f5f9"  ,color:"#475569" ,borderRadius:"8px",fontWeight:"600"}} onClick={markAllNotificationsRead}>
                 <i className="bi bi-check2-all me-1"></i>Mark All Read
               </button>
             </div>
             <div className="card-body px-3 py-3" id="notif-list-container">
+              {error && <div className="alert alert-danger" role="alert">{error}</div>}
+              <form className="row g-2 align-items-end mb-3" onSubmit={markOneNotificationRead}>
+                <div className="col-sm-5">
+                  <label className="form-label small fw-semibold" htmlFor="notification-id">Notification ID</label>
+                  <input id="notification-id" className="form-control form-control-sm" value={notificationId} onChange={(event) => setNotificationId(event.target.value)} placeholder="Enter notification ID" />
+                </div>
+                <div className="col-sm-3">
+                  <button className="btn btn-outline-primary btn-sm" type="submit" disabled={loading || !notificationId.trim()}>Mark ID as Read</button>
+                </div>
+              </form>
               
               <div className={`notif-item ${allRead ? "" : "unread"} mb-1`}>
                 <div className="d-flex align-items-start gap-3">

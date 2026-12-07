@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
+import { getCoursesAndInternships } from "../api/courseOptionsApi";
 
 function BatchCreate() {
   const navigate = useNavigate();
@@ -14,6 +15,18 @@ function BatchCreate() {
   const [description, setDescription] = useState("");
   const [meetingType, setMeetingType] = useState("online");
   const [meetingLink, setMeetingLink] = useState("");
+  const [courseOptionsResponse, setCourseOptionsResponse] = useState(null);
+  const [courseOptionsError, setCourseOptionsError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getCoursesAndInternships()
+      .then((response) => { if (active) setCourseOptionsResponse(response); })
+      .catch((requestError) => {
+        if (active) setCourseOptionsError(requestError.response?.data?.message || requestError.message || "Could not load course and internship options.");
+      });
+    return () => { active = false; };
+  }, []);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -51,6 +64,13 @@ function BatchCreate() {
               </Link>
             </div>
             <div className="card-body p-4">
+              {courseOptionsError && <div className="alert alert-danger" role="alert">{courseOptionsError}</div>}
+              {courseOptionsResponse !== null && (
+                <details className="alert alert-info py-2">
+                  <summary>Authenticated courses/internships API response</summary>
+                  <pre className="small text-wrap mb-0 mt-2">{JSON.stringify(courseOptionsResponse, null, 2)}</pre>
+                </details>
+              )}
               <form id="create-batch-page-form" onSubmit={handleSubmit}>
                 
                 <div className="row">
