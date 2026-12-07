@@ -4,10 +4,39 @@ export const getBatchSchedules = async (batchId) => {
   const response = await api.get(`/batches/${batchId}/schedules`);
   return response.data;
 };
-export const getAdminTrainers = async () => {
-  const response = await api.get("/admin/trainers");
+
+// TASK 51: Get Admin Trainers
+export const getAdminTrainers = async (search = "") => {
+  const response = await api.get("/admin/trainers", {
+    params: { search },
+  });
   return response.data;
 };
+
+// TASK 52: Block/Unblock Trainer
+export const toggleTrainerBlock = async (userId) => {
+  const response = await api.post(
+    `/admin/trainers/${userId}/toggle-block`
+  );
+  return response.data;
+};
+
+// TASK 53: Get Admin Students
+export const getAdminStudents = async (search = "") => {
+  const response = await api.get("/admin/students", {
+    params: { search },
+  });
+  return response.data;
+};
+
+// TASK 54: Block/Unblock Student
+export const toggleStudentBlock = async (userId) => {
+  const response = await api.post(
+    `/admin/students/${userId}/toggle-block`
+  );
+  return response.data;
+};
+
 export const getBatchScheduleCalendar = async (batchId) => {
   const response = await api.get(`/batches/${batchId}/schedules/calendar`);
   return response.data;
