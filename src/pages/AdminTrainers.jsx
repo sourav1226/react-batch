@@ -1,43 +1,53 @@
-
 import "../css/style.css";
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 import Sidebar from "../components/Sidebar";
 import {
-  getBatchTrainers,
-  assignTrainer,
-  sendTrainerLoginGuide,
-  removeTrainer,
-} from "../api/batchTrainersApi";
-
-const BATCH_ID = 14;
+  getAdminTrainers,
+  toggleTrainerBlock as toggleTrainerBlockApi,
+} from "../api/scheduleApi";
 
 function AdminTrainers() {
   const [trainers, setTrainers] = useState([]);
   const [search, setSearch] = useState("");
-  const [userId, setUserId] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [actionLoading, setActionLoading] = useState(null);
 
-  // Fetch trainers assigned to this batch
-  const fetchTrainers = async () => {
+  const fetchTrainers = async (searchValue = "") => {
     try {
       setLoading(true);
       setError("");
 
-      const data = await getBatchTrainers(BATCH_ID);
+      const response = await getAdminTrainers(searchValue);
+      console.log("GET Admin Trainers API:", response);
 
-      const list = Array.isArray(data)
-        ? data
-        : data?.trainers ?? data?.data ?? [];
+      const list = response.trainers?.data || [];
 
-      setTrainers(Array.isArray(list) ? list : []);
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          err.message ||
-          "Failed to fetch trainers."
+      setTrainers(
+        (Array.isArray(list) ? list : []).map((trainer) => ({
+          ...trainer,
+          id: trainer.id || trainer.user_id || trainer.user?.id,
+          name:
+            trainer.name || trainer.full_name || trainer.user?.name || "N/A",
+          email: trainer.email || trainer.user?.email || "N/A",
+          status:
+            Number(trainer.instructor_block_status) === 1 ||
+            (response.blockedUserIds || []).includes(trainer.id)
+              ? "Blocked"
+              : "Active",
+          avatar: (
+            trainer.name ||
+            trainer.full_name ||
+            trainer.user?.name ||
+            "T"
+          )
+            .charAt(0)
+            .toUpperCase(),
+        })),
       );
+    } catch (err) {
+      console.error("Fetch trainers error:", err.response?.data || err);
+      setError("Unable to load trainers. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -47,82 +57,30 @@ function AdminTrainers() {
     fetchTrainers();
   }, []);
 
-  const getTrainerId = (trainer) =>
-    trainer.user_id ?? trainer.user?.id ?? trainer.id;
+  const handleSearch = () => {
+    fetchTrainers(search);
+  };
 
-  const getTrainerName = (trainer) =>
-    trainer.name ?? trainer.user?.name ?? trainer.full_name ?? "Unknown";
-
-  const getTrainerEmail = (trainer) =>
-    trainer.email ?? trainer.user?.email ?? "—";
-
-  // Assign trainer to batch
-  const handleAssign = async () => {
-    if (!userId.trim()) {
-      setError("Enter a trainer user ID first.");
+  const handleToggleBlock = async (trainer) => {
+    if (!trainer.id) {
+      alert("Trainer ID is missing.");
       return;
     }
 
     try {
-      setError("");
-      setMessage("");
+      setActionLoading(trainer.id);
 
-      const data = await assignTrainer(BATCH_ID, {
-        user_id: Number(userId),
-      });
+      const response = await toggleTrainerBlockApi(trainer.id);
+      console.log("Toggle Trainer Block API:", response);
 
-      setMessage(data?.message || "Trainer assigned successfully.");
-      setUserId("");
-      await fetchTrainers();
+      await fetchTrainers(search);
     } catch (err) {
-      setError(
-        err.response?.data?.message || "Failed to assign trainer."
-      );
+      console.error("Toggle trainer error:", err.response?.data || err);
+      alert("Unable to update trainer status.");
+    } finally {
+      setActionLoading(null);
     }
   };
-
-  // Send login guide
-  const handleSendGuide = async (trainerId) => {
-    try {
-      setError("");
-      setMessage("");
-
-      const data = await sendTrainerLoginGuide(BATCH_ID, trainerId);
-
-      setMessage(data?.message || "Login guide request successful.");
-    } catch (err) {
-      setError(
-        err.response?.data?.message || "Failed to send login guide."
-      );
-    }
-  };
-
-  // Remove trainer from batch
-  const handleRemove = async (trainerId) => {
-    if (!window.confirm("Remove this trainer from the batch?")) return;
-
-    try {
-      setError("");
-      setMessage("");
-
-      const data = await removeTrainer(BATCH_ID, trainerId);
-
-      setMessage(data?.message || "Trainer removed successfully.");
-      await fetchTrainers();
-    } catch (err) {
-      setError(
-        err.response?.data?.message || "Failed to remove trainer."
-      );
-    }
-  };
-
-  const filteredTrainers = trainers.filter((trainer) => {
-    const name = getTrainerName(trainer).toLowerCase();
-    const email = getTrainerEmail(trainer).toLowerCase();
-    const query = search.toLowerCase();
-
-    return name.includes(query) || email.includes(query);
-  });
 
   return (
     <div className="container-fluid">
@@ -132,7 +90,17 @@ function AdminTrainers() {
         <div className="col-md-10 col-lg-10 ms-auto px-0 main-content">
           <nav className="navbar navbar-expand navbar-light navbar-top px-4 py-2">
             <div className="container-fluid">
-              <span className="navbar-text fw-semibold fs-5 text-dark">
+              <button
+                className="btn d-md-none me-2 p-1 border-0"
+                type="button"
+                data-bs-toggle="offcanvas"
+                data-bs-target="#sidebarOffcanvas"
+                style={{ color: "#1e293b", fontSize: "1.2rem" }}
+              >
+                <i className="bi bi-list"></i>
+              </button>
+
+              <span className="navbar-text ms-0 fw-semibold fs-5 text-dark">
                 Manage Trainers Directory
               </span>
             </div>
@@ -141,76 +109,58 @@ function AdminTrainers() {
           <div className="content-wrapper">
             <div
               className="card shadow-sm border-0"
-              style={{ borderRadius: 12 }}
+              style={{ borderRadius: "12px" }}
             >
               <div className="card-header bg-white px-4 py-3 d-flex justify-content-between align-items-center">
-                <h6 className="m-0 fw-bold text-dark">
-                  Trainers — Batch {BATCH_ID}
-                </h6>
-
-                <span className="badge bg-primary">
+                <h6 className="m-0 fw-bold text-dark">All System Trainers</h6>
+                <span
+                  className="badge"
+                  style={{ background: "#eef2ff", color: "#4f46e5" }}
+                >
                   {trainers.length} Total
                 </span>
               </div>
 
               <div className="card-body px-4 py-3">
-                {error && (
-                  <div className="alert alert-danger">{error}</div>
-                )}
-
-                {message && (
-                  <div className="alert alert-success">{message}</div>
-                )}
-
                 <div className="row g-2 mb-3">
                   <div className="col-md-4">
                     <input
+                      type="text"
                       className="form-control form-control-sm"
                       placeholder="Search by name or email..."
+                      style={{ borderRadius: "8px" }}
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="col-md-4">
-                    <input
-                      className="form-control form-control-sm"
-                      type="number"
-                      placeholder="Trainer user ID to assign"
-                      value={userId}
-                      onChange={(e) => setUserId(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                     />
                   </div>
 
                   <div className="col-md-2">
                     <button
-                      className="btn btn-sm btn-primary w-100"
-                      onClick={handleAssign}
-                      disabled={!userId.trim()}
-                    >
-                      Assign Trainer
-                    </button>
-                  </div>
-
-                  <div className="col-md-2">
-                    <button
-                      className="btn btn-sm btn-outline-secondary w-100"
-                      onClick={fetchTrainers}
+                      className="btn btn-sm w-100"
+                      style={{
+                        background: "#4f46e5",
+                        color: "#fff",
+                        borderRadius: "8px",
+                      }}
+                      onClick={handleSearch}
                       disabled={loading}
                     >
-                      Refresh
+                      <i className="bi bi-search"></i> Search
                     </button>
                   </div>
                 </div>
 
+                {error && <div className="alert alert-danger">{error}</div>}
+
                 <div className="table-responsive">
                   <table className="table table-hover align-middle mb-0">
-                    <thead className="table-light">
+                    <thead style={{ background: "#f8fafc" }}>
                       <tr>
                         <th>Name</th>
                         <th>Email</th>
                         <th>Status</th>
-                        <th className="text-end">Actions</th>
+                        <th className="text-end pe-3">Action</th>
                       </tr>
                     </thead>
 
@@ -221,67 +171,86 @@ function AdminTrainers() {
                             Loading trainers...
                           </td>
                         </tr>
-                      ) : filteredTrainers.length === 0 ? (
+                      ) : trainers.length === 0 ? (
                         <tr>
                           <td colSpan="4" className="text-center py-4">
                             No trainers found.
                           </td>
                         </tr>
                       ) : (
-                        filteredTrainers.map((trainer, index) => {
-                          const id = getTrainerId(trainer);
-                          const name = getTrainerName(trainer);
-                          const email = getTrainerEmail(trainer);
-
-                          return (
-                            <tr key={id ?? index}>
-                              <td>
-                                <div className="d-flex align-items-center gap-2">
-                                  <div
-                                    className="rounded d-flex align-items-center justify-content-center"
-                                    style={{
-                                      width: 32,
-                                      height: 32,
-                                      background: "#4f46e5",
-                                      color: "#fff",
-                                      fontWeight: 700,
-                                    }}
-                                  >
-                                    {name.charAt(0).toUpperCase()}
-                                  </div>
-
-                                  <span className="fw-semibold">{name}</span>
+                        trainers.map((trainer) => (
+                          <tr key={trainer.id}>
+                            <td>
+                              <div className="d-flex align-items-center gap-2">
+                                <div
+                                  style={{
+                                    width: "32px",
+                                    height: "32px",
+                                    borderRadius: "8px",
+                                    background: "#4f46e5",
+                                    color: "#fff",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    fontWeight: "700",
+                                  }}
+                                >
+                                  {trainer.avatar}
                                 </div>
-                              </td>
-
-                              <td className="text-muted">{email}</td>
-
-                              <td>
-                                <span className="badge bg-light text-dark">
-                                  {trainer.status ?? "Assigned"}
+                                <span className="fw-semibold">
+                                  {trainer.name}
                                 </span>
-                              </td>
+                              </div>
+                            </td>
 
-                              <td className="text-end">
-                                <button
-                                  className="btn btn-sm btn-outline-primary me-2"
-                                  disabled={!id}
-                                  onClick={() => handleSendGuide(id)}
-                                >
-                                  Send Guide
-                                </button>
+                            <td className="text-muted">{trainer.email}</td>
 
-                                <button
-                                  className="btn btn-sm btn-outline-danger"
-                                  disabled={!id}
-                                  onClick={() => handleRemove(id)}
-                                >
-                                  Remove
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })
+                            <td>
+                              <span
+                                className="badge"
+                                style={{
+                                  background:
+                                    trainer.status === "Active"
+                                      ? "#dcfce7"
+                                      : "#fee2e2",
+                                  color:
+                                    trainer.status === "Active"
+                                      ? "#166534"
+                                      : "#991b1b",
+                                }}
+                              >
+                                {trainer.status}
+                              </span>
+                            </td>
+
+                            <td className="text-end pe-3">
+                              <button
+                                className="btn btn-sm"
+                                disabled={actionLoading === trainer.id}
+                                style={{
+                                  background:
+                                    trainer.status === "Active"
+                                      ? "#fee2e2"
+                                      : "#dcfce7",
+                                  color:
+                                    trainer.status === "Active"
+                                      ? "#991b1b"
+                                      : "#166534",
+                                  border: "none",
+                                  borderRadius: "8px",
+                                  fontWeight: "600",
+                                }}
+                                onClick={() => handleToggleBlock(trainer)}
+                              >
+                                {actionLoading === trainer.id
+                                  ? "Updating..."
+                                  : trainer.status === "Active"
+                                    ? "Block"
+                                    : "Unblock"}
+                              </button>
+                            </td>
+                          </tr>
+                        ))
                       )}
                     </tbody>
                   </table>
@@ -290,7 +259,10 @@ function AdminTrainers() {
             </div>
           </div>
 
-          <footer className="text-center mt-auto border-top py-3 text-muted bg-white">
+          <footer
+            className="text-center mt-auto border-top py-3 text-muted"
+            style={{ background: "#fff" }}
+          >
             &copy; 2026 Pedestal Classroom. All rights reserved.
           </footer>
         </div>

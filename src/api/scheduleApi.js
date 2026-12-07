@@ -4,6 +4,39 @@ export const getBatchSchedules = async (batchId) => {
   const response = await api.get(`/batches/${batchId}/schedules`);
   return response.data;
 };
+
+// TASK 51: Get Admin Trainers
+export const getAdminTrainers = async (search = "") => {
+  const response = await api.get("/admin/trainers", {
+    params: { search },
+  });
+  return response.data;
+};
+
+// TASK 52: Block/Unblock Trainer
+export const toggleTrainerBlock = async (userId) => {
+  const response = await api.post(
+    `/admin/trainers/${userId}/toggle-block`
+  );
+  return response.data;
+};
+
+// TASK 53: Get Admin Students
+export const getAdminStudents = async (search = "") => {
+  const response = await api.get("/admin/students", {
+    params: { search },
+  });
+  return response.data;
+};
+
+// TASK 54: Block/Unblock Student
+export const toggleStudentBlock = async (userId) => {
+  const response = await api.post(
+    `/admin/students/${userId}/toggle-block`
+  );
+  return response.data;
+};
+
 export const getBatchScheduleCalendar = async (batchId) => {
   const response = await api.get(`/batches/${batchId}/schedules/calendar`);
   return response.data;
@@ -89,5 +122,25 @@ export const downloadStudyMaterial = async (materialId) => {
     }
   );
 
+  return response.data;
+};
+export const getAllBatches = async () => {
+  const response = await api.get("/batches");
+  return response.data;
+};
+export const getCreateBatchData = async () => {
+  const response = await api.get("/batches/create");
+  return response.data;
+};
+export const createBatch = async (batchData) => {
+  const response = await api.post("/batches", batchData);
+  return response.data;
+};
+export const getBatchById = async (batchId) => {
+  const response = await api.get(`/batches/${batchId}`);
+  return response.data;
+};
+export const getEditBatchData = async (batchId) => {
+  const response = await api.get(`/batches/${batchId}/edit`);
   return response.data;
 };

@@ -10,6 +10,7 @@ import {
   removeBatchTrainer,
   sendTrainerLoginGuide,
 } from "../api/batchAttendanceApi";
+import { getBatchById } from "../api/scheduleApi";
 
 function responseRoot(value) {
   let current = value;
@@ -108,6 +109,9 @@ function splitStudents(response) {
 
 function BatchShow() {
   const { id } = useParams();
+  const [batch, setBatch] = useState(null);
+  const [batchLoading, setBatchLoading] = useState(true);
+  const [batchError, setBatchError] = useState("");
   const [assignedTrainers, setAssignedTrainers] = useState([]);
   const [availableTrainers, setAvailableTrainers] = useState([]);
   const [assignedStudents, setAssignedStudents] = useState([]);
@@ -122,6 +126,19 @@ function BatchShow() {
   const [status, setStatus] = useState("Active");
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("success");
+
+  const loadBatch = useCallback(async () => {
+    setBatchLoading(true);
+    setBatchError("");
+    try {
+      const response = await getBatchById(id);
+      setBatch(response?.batch ?? response?.data?.batch ?? response?.data ?? response);
+    } catch (error) {
+      setBatchError(getError(error, "Could not load batch details."));
+    } finally {
+      setBatchLoading(false);
+    }
+  }, [id]);
 
   const loadTrainers = useCallback(async () => {
     setTrainersLoading(true);
@@ -159,9 +176,10 @@ function BatchShow() {
   }, [id]);
 
   useEffect(() => {
+    loadBatch();
     loadTrainers();
     loadStudents();
-  }, [loadTrainers, loadStudents]);
+  }, [loadBatch, loadTrainers, loadStudents]);
 
 const assignTrainer = async (event) => {
   event.preventDefault();
@@ -241,10 +259,13 @@ const assignTrainer = async (event) => {
   };
 
   const studentCount = assignedStudents.length;
-  const capacity = Number(responseRoot({ capacity: 24 })?.capacity || 24);
+  const capacity = Number(batch?.capacity || 24);
   const capacityPercent = Math.min(100, Math.round((studentCount / capacity) * 100));
 
-  const batchTitle = useMemo(() => `Batch Details: Batch #${id}`, [id]);
+  const batchTitle = useMemo(
+    () => batch?.batch_name || `Batch Details: Batch #${id}`,
+    [batch, id]
+  );
 
   return (
     <div className="container-fluid">
@@ -284,6 +305,25 @@ const assignTrainer = async (event) => {
                 {notice}
               </div>
             )}
+
+            {batchError && <div className="alert alert-danger py-2" role="alert">{batchError}</div>}
+            <div className="card border-0 shadow-sm mb-4">
+              <div className="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 className="mb-0 fw-bold">Batch Details</h6>
+                <span className="text-muted small">{batchLoading ? "Loading..." : `Batch #${id}`}</span>
+              </div>
+              <div className="card-body">
+                {batchLoading ? <p className="text-muted mb-0">Loading batch details...</p> : batch ? (
+                  <div className="row g-3">
+                    <div className="col-md-6"><span className="small text-muted d-block">Batch name</span><strong>{batch.batch_name || batch.name || `Batch #${id}`}</strong></div>
+                    <div className="col-md-6"><span className="small text-muted d-block">Capacity</span><strong>{batch.capacity ?? "—"}</strong></div>
+                    <div className="col-md-6"><span className="small text-muted d-block">Start date</span><strong>{batch.start_date || "—"}</strong></div>
+                    <div className="col-md-6"><span className="small text-muted d-block">End date</span><strong>{batch.end_date || "—"}</strong></div>
+                    <div className="col-12"><span className="small text-muted d-block">Description</span><span>{batch.description || "—"}</span></div>
+                  </div>
+                ) : <p className="text-muted mb-0">No batch details returned.</p>}
+              </div>
+            </div>
 
             <div className="card border-0 shadow-sm mb-4">
               <div className="card-header bg-white d-flex justify-content-between align-items-center">

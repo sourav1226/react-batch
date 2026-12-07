@@ -18,6 +18,7 @@ import AdminStudents from './pages/AdminStudents'
 import AdminLogs from './pages/AdminLogs'
 import AdminStatus from './pages/AdminStatus'
 import AllLinks from './pages/AllLinks'
+import BatchStudentAssignments from './pages/BatchStudentAssignments'
 
 function App() {
   return (
@@ -26,6 +27,7 @@ function App() {
         {/* 2 lines below are for testing purposes only */}
         <Route path="/admin/students" element={<AdminStudents />} />
         <Route path="/admin/students/:id" element={<StudentDetails />} />
+        <Route path="/admin/students/batch-assignments" element={<BatchStudentAssignments />} />
         <Route path="/" element={<Index />} />
         <Route path="/login" element={<Login />} />
         <Route path="/dashboard" element={<Dashboard />} />
