@@ -11,6 +11,11 @@ import {
   sendTrainerLoginGuide,
 } from "../api/batchAttendanceApi";
 import { getBatchById } from "../api/scheduleApi";
+import {
+  getBatchRecordings,
+  streamBatchRecording,
+  syncBatchRecordings,
+} from "../api/batchesApi";
 
 function responseRoot(value) {
   let current = value;
@@ -126,6 +131,13 @@ function BatchShow() {
   const [status, setStatus] = useState("Active");
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("success");
+  const [recordings, setRecordings] = useState([]);
+  const [recordingsLoading, setRecordingsLoading] = useState(false);
+  const [recordingsError, setRecordingsError] = useState("");
+  const [syncingRecordings, setSyncingRecordings] = useState(false);
+  const [videoUrl, setVideoUrl] = useState("");
+  const [playingRecordingId, setPlayingRecordingId] = useState(null);
+  const [loadingVideo, setLoadingVideo] = useState(false);
 
   const loadBatch = useCallback(async () => {
     setBatchLoading(true);
@@ -175,11 +187,63 @@ function BatchShow() {
     }
   }, [id]);
 
+  const loadRecordings = useCallback(async () => {
+    setRecordingsLoading(true);
+    setRecordingsError("");
+    try {
+      const response = await getBatchRecordings(id);
+      setRecordings(response.data?.recordings || []);
+    } catch (error) {
+      setRecordingsError(getError(error, "Unable to load batch recordings."));
+    } finally {
+      setRecordingsLoading(false);
+    }
+  }, [id]);
+
   useEffect(() => {
     loadBatch();
     loadTrainers();
     loadStudents();
   }, [loadBatch, loadTrainers, loadStudents]);
+
+  useEffect(() => {
+    loadRecordings();
+  }, [loadRecordings]);
+
+  useEffect(() => () => {
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+  }, [videoUrl]);
+
+  const handleSyncRecordings = async () => {
+    setSyncingRecordings(true);
+    setRecordingsError("");
+    try {
+      await syncBatchRecordings(id);
+      await loadRecordings();
+    } catch (error) {
+      setRecordingsError(getError(error, "Unable to sync Teams recordings."));
+    } finally {
+      setSyncingRecordings(false);
+    }
+  };
+
+  const handlePlayRecording = async (recording) => {
+    setLoadingVideo(true);
+    setRecordingsError("");
+    setVideoUrl("");
+    setPlayingRecordingId(recording.id);
+    try {
+      const response = await streamBatchRecording(id, recording.source_id);
+      setVideoUrl(URL.createObjectURL(new Blob([response.data], { type: "video/mp4" })));
+    } catch (error) {
+      setPlayingRecordingId(null);
+      setRecordingsError(error.response?.status === 404
+        ? "This recording is currently unavailable."
+        : getError(error, "Unable to play this recording."));
+    } finally {
+      setLoadingVideo(false);
+    }
+  };
 
 const assignTrainer = async (event) => {
   event.preventDefault();
@@ -537,6 +601,33 @@ const assignTrainer = async (event) => {
                     )}
                   </>
                 )}
+              </div>
+            </div>
+
+            <div className="card border-0 shadow-sm mb-4">
+              <div className="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 className="mb-0 fw-bold">Batch Recordings</h6>
+                <button type="button" className="btn btn-sm btn-outline-primary" onClick={handleSyncRecordings} disabled={syncingRecordings}>
+                  {syncingRecordings ? "Syncing..." : "Sync Teams recordings"}
+                </button>
+              </div>
+              <div className="card-body">
+                {recordingsError && <div className="alert alert-danger" role="alert">{recordingsError}</div>}
+                {recordingsLoading && <p className="text-muted">Loading recordings...</p>}
+                {!recordingsLoading && recordings.length === 0 && <p className="text-muted mb-0">No recordings available.</p>}
+                {recordings.length > 0 && (
+                  <div className="list-group mb-3">
+                    {recordings.map((recording) => (
+                      <div className="list-group-item d-flex justify-content-between align-items-center gap-3" key={recording.id}>
+                        <div><strong>{recording.title || `Recording ${recording.id}`}</strong><div className="small text-muted">{recording.created_at || ""}</div></div>
+                        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => handlePlayRecording(recording)} disabled={loadingVideo}>
+                          {loadingVideo && playingRecordingId === recording.id ? "Loading..." : "Play"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {videoUrl && <video className="w-100" controls src={videoUrl}>Your browser does not support video playback.</video>}
               </div>
             </div>
 
