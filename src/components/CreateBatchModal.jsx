@@ -9,6 +9,12 @@ function CreateBatchModal({
   setCommencementDate,
   graduationDate,
   setGraduationDate,
+  capacity,
+  setCapacity,
+  batchStatus,
+  setBatchStatus,
+  meetingType,
+  setMeetingType,
   addBatch,
   courses,
 }) {
@@ -96,6 +102,26 @@ function CreateBatchModal({
                     value={graduationDate}
                     onChange={(e) => setGraduationDate(e.target.value)}
                   />
+                </div>
+              </div>
+              <div className="mb-3">
+                <label className="form-label fw-semibold text-muted small" htmlFor="m-batch-capacity">Capacity</label>
+                <input id="m-batch-capacity" type="number" min="1" className="form-control" value={capacity} onChange={(event) => setCapacity(Number(event.target.value))} />
+              </div>
+              <div className="row g-2 mb-3">
+                <div className="col">
+                  <label className="form-label fw-semibold text-muted small" htmlFor="m-batch-status">Status</label>
+                  <select id="m-batch-status" className="form-select" value={batchStatus} onChange={(event) => setBatchStatus(event.target.value)}>
+                    <option value="active">Active</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                </div>
+                <div className="col">
+                  <label className="form-label fw-semibold text-muted small" htmlFor="m-meeting-type">Meeting Type</label>
+                  <select id="m-meeting-type" className="form-select" value={meetingType} onChange={(event) => setMeetingType(event.target.value)}>
+                    <option value="online">Online</option>
+                    <option value="offline">Offline</option>
+                  </select>
                 </div>
               </div>
             </div>

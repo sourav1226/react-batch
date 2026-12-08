@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { createBatch, getCreateBatchData } from "../api/scheduleApi";
 import { Link, useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
+import { getCoursesAndInternships } from "../api/courseOptionsApi";
 
 function BatchCreate() {
   const navigate = useNavigate();
@@ -17,6 +18,8 @@ function BatchCreate() {
   const [meetingLink, setMeetingLink] = useState("");
   const [courseOptions, setCourseOptions] = useState([]);
   const [internshipOptions, setInternshipOptions] = useState([]);
+  const [courseOptionsResponse, setCourseOptionsResponse] = useState(null);
+  const [courseOptionsError, setCourseOptionsError] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -45,17 +48,43 @@ function BatchCreate() {
     }
   };
   useEffect(() => {
+    let active = true;
     const fetchOptions = async () => {
+      let assignedOptions;
       try {
-        const data = await getCreateBatchData();
-        setCourseOptions(data.courses || []);
-        setInternshipOptions(data.internships || []);
+        assignedOptions = await getCoursesAndInternships();
+        if (active) setCourseOptionsResponse(assignedOptions);
       } catch (err) {
-        console.error("Create Batch options error:", err);
+        if (active) setCourseOptionsError(err.response?.data?.message || err.message || "Could not load course and internship options.");
+      }
+
+      const coursesAndInternships = assignedOptions?.data ?? assignedOptions;
+      if (
+        Array.isArray(coursesAndInternships?.courses) &&
+        Array.isArray(coursesAndInternships?.internships)
+      ) {
+        if (active) {
+          setCourseOptions(coursesAndInternships.courses);
+          setInternshipOptions(coursesAndInternships.internships);
+        }
+        return;
+      }
+
+      try {
+        const createData = await getCreateBatchData();
+        if (active) {
+          setCourseOptions(createData.courses || []);
+          setInternshipOptions(createData.internships || []);
+        }
+      } catch (err) {
+        if (active) {
+          setCourseOptionsError((current) => current || err.response?.data?.message || err.message || "Could not load batch creation options.");
+        }
       }
     };
 
     fetchOptions();
+    return () => { active = false; };
   }, []);
   return (
     <div>
@@ -93,6 +122,13 @@ function BatchCreate() {
                   </Link>
                 </div>
                 <div className="card-body p-4">
+                  {courseOptionsError && <div className="alert alert-danger" role="alert">{courseOptionsError}</div>}
+                  {courseOptionsResponse !== null && (
+                    <details className="alert alert-info py-2">
+                      <summary>Authenticated courses/internships API response</summary>
+                      <pre className="small text-wrap mb-0 mt-2">{JSON.stringify(courseOptionsResponse, null, 2)}</pre>
+                    </details>
+                  )}
                   <form id="create-batch-page-form" onSubmit={handleSubmit}>
                     <div className="row">
                       <div className="col-md-12 mb-3">

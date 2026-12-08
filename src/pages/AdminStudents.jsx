@@ -1,5 +1,6 @@
 import "../css/style.css";
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import StudentDetails from "./StudentDetails";
 import Sidebar from "../components/Sidebar";
 import {
@@ -104,6 +105,9 @@ function AdminStudents() {
                 <span className="navbar-text ms-0 fw-semibold fs-5 text-dark">
                   Manage Students Directory
                 </span>
+                <Link className="btn btn-sm btn-outline-primary ms-auto" to="/admin/students/batch-assignments">
+                  Batch assignments
+                </Link>
               </div>
             </nav>
 

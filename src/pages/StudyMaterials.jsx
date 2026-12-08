@@ -188,6 +188,8 @@ function StudyMaterials() {
             </nav>
 
             <div className="content-wrapper">
+              {materialsLoading && <div className="alert alert-info">Loading study materials...</div>}
+              {materialsError && <div className="alert alert-danger" role="alert">{materialsError}</div>}
               <div className="card border-0 shadow-sm">
                 <div className="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                   <h6 className="m-0 fw-bold text-dark fs-6">
@@ -206,6 +208,9 @@ function StudyMaterials() {
                       </tr>
                     </thead>
                     <tbody id="materials-tbody">
+                      {!materialsLoading && !materialsError && materials.length === 0 && (
+                        <tr><td colSpan="5" className="text-center text-muted py-4">No study materials found for this batch.</td></tr>
+                      )}
                       {materials.map((material) => (
                         <tr key={material.id}>
                           <td className="ps-4">

@@ -1,11 +1,16 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import CreateBatchModal from "../components/CreateBatchModal";
-import { getAllBatches, getCreateBatchData ,  getEditBatchData,
-} from "../api/scheduleApi";
+import { createBatch, getCreateBatchData, getEditBatchData } from "../api/scheduleApi";
+import {
+  completeBatch,
+  deleteBatch as deleteBatchApi,
+  getBatches,
+  updateBatch,
+} from "../api/batchesApi";
 import "./Batches.css";
 function Batches() {
   const [batchName, setBatchName] = useState("");
@@ -17,10 +22,37 @@ function Batches() {
   const [editingBatchId, setEditingBatchId] = useState(null);
   const [batches, setBatches] = useState([]);
   const [courses, setCourses] = useState([]);
-  const nextBatchId = () =>
-    batches.reduce((maxId, batch) => Math.max(maxId, batch.id), 0) + 1;
+  const [capacity, setCapacity] = useState(30);
+  const [batchStatus, setBatchStatus] = useState("active");
+  const [meetingType, setMeetingType] = useState("online");
 
-  const addBatch = () => {
+  const fetchBatches = useCallback(async () => {
+    try {
+      const response = await getBatches();
+      const batchData = response.data?.batches?.data ?? response.data?.batches ?? [];
+      setBatches(batchData.map((batch) => ({
+        ...batch,
+        batchName: batch.batch_name || batch.name || `Batch #${batch.id}`,
+        courseProgram: [
+          ...(batch.courses || []).map((course) => course.name || course.title),
+          ...(batch.internships || []).map((internship) => internship.name || internship.title),
+        ].filter(Boolean).join(", ") || batch.course?.title || "N/A",
+        commencementDate: batch.start_date?.split("T")[0] || "",
+        graduationDate: batch.end_date?.split("T")[0] || "",
+        rosterCount: batch.students_count ?? batch.roster_count ?? 0,
+        status: (batch.status || "active").charAt(0).toUpperCase() + (batch.status || "active").slice(1),
+        capacity: batch.capacity ?? 30,
+        meeting_type: batch.meeting_type || "online",
+        course_ids: (batch.courses || []).map((course) => course.id),
+        internship_ids: (batch.internships || []).map((internship) => internship.id),
+      })));
+    } catch (err) {
+      console.error("Batches API error:", err.response?.data || err);
+      alert(err.response?.data?.message || "Unable to load batches.");
+    }
+  }, []);
+
+  const addBatch = async () => {
     if (
       batchName.trim() === "" ||
       courseProgram.trim() === "" ||
@@ -31,46 +63,62 @@ function Batches() {
       return;
     }
 
-    if (editingBatchId !== null) {
-      const updatedBatches = batches.map((batch) =>
-        batch.id === editingBatchId
-          ? {
-              ...batch,
-              batchName,
-              courseProgram,
-              commencementDate,
-              graduationDate,
-            }
-          : batch,
-      );
+    const existingBatch = batches.find((batch) => batch.id === editingBatchId);
+    const payload = {
+      batch_name: batchName,
+      course_ids: courseProgram ? [Number(courseProgram)] : [],
+      internship_ids: existingBatch?.internship_ids || [],
+      capacity: Number(capacity),
+      start_date: commencementDate,
+      end_date: graduationDate,
+      status: batchStatus,
+      meeting_type: meetingType,
+    };
 
-      setBatches(updatedBatches);
+    try {
+      if (editingBatchId !== null) {
+        await updateBatch(editingBatchId, payload);
+        alert("Batch updated successfully!");
+      } else {
+        await createBatch(payload);
+        alert("Batch created successfully!");
+      }
+      await fetchBatches();
       setEditingBatchId(null);
-    } else {
-      const newBatch = {
-        id: nextBatchId(),
-        batchName,
-        courseProgram,
-        commencementDate,
-        graduationDate,
-        rosterCount: 0,
-        status: "Active",
-      };
-
-      setBatches([...batches, newBatch]);
+      setBatchName("");
+      setCourseProgram("");
+      setCommencementDate("");
+      setGraduationDate("");
+      setCapacity(30);
+      setBatchStatus("active");
+      setMeetingType("online");
+    } catch (err) {
+      console.error("Save batch API error:", err.response?.data || err);
+      alert(err.response?.data?.message || "Unable to save batch.");
     }
-
-    setBatchName("");
-    setCourseProgram("");
-    setCommencementDate("");
-    setGraduationDate("");
   };
-  const deleteBatch = (id) => {
-    const updatedBatches = batches.filter((batch) => batch.id !== id);
-    setBatches(updatedBatches);
+
+  const deleteBatch = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this batch?")) return;
+    try {
+      await deleteBatchApi(id);
+      setBatches((previous) => previous.filter((batch) => batch.id !== id));
+    } catch (err) {
+      alert(err.response?.data?.message || "Unable to delete batch.");
+    }
+  };
+
+  const handleCompleteBatch = async (id) => {
+    if (!window.confirm("Are you sure you want to mark this batch as completed?")) return;
+    try {
+      await completeBatch(id);
+      setBatches((previous) => previous.map((batch) => batch.id === id ? { ...batch, status: "Completed" } : batch));
+    } catch (err) {
+      alert(err.response?.data?.message || "Unable to complete batch.");
+    }
   };
   const filteredBatches = batches.filter((batch) => {
-    const matchesSearch = batch.batchName
+    const matchesSearch = (batch.batchName || "")
       .toLowerCase()
       .includes(search.toLowerCase());
 
@@ -81,52 +129,26 @@ function Batches() {
     return matchesSearch && matchesStatus;
   });
   const editBatch = async (batch) => {
-  try {
-    const data = await getEditBatchData(batch.id);
-    console.log("GET Edit Batch API:", data);
-
-    const selectedBatch = data.batch;
-
-    setCourses(data.courses || []);
-    setEditingBatchId(selectedBatch.id);
-    setBatchName(selectedBatch.batch_name || "");
-    setCourseProgram(
-      String(selectedBatch.courses?.[0]?.id || "")
-    );
-    setCommencementDate(
-      selectedBatch.start_date?.split("T")[0] || ""
-    );
-    setGraduationDate(
-      selectedBatch.end_date?.split("T")[0] || ""
-    );
-  } catch (err) {
-    console.error("Get Edit Batch API error:", err.response?.data || err);
-    alert("Unable to load batch details.");
-  }
-};
+    try {
+      const data = await getEditBatchData(batch.id);
+      const selectedBatch = data.batch || data.data?.batch || data;
+      setCourses(data.courses || data.data?.courses || []);
+      setEditingBatchId(selectedBatch.id);
+      setBatchName(selectedBatch.batch_name || "");
+      setCourseProgram(String(selectedBatch.courses?.[0]?.id || batch.course_ids?.[0] || ""));
+      setCommencementDate(selectedBatch.start_date?.split("T")[0] || "");
+      setGraduationDate(selectedBatch.end_date?.split("T")[0] || "");
+      setCapacity(Number(selectedBatch.capacity || 30));
+      setBatchStatus((selectedBatch.status || "active").toLowerCase());
+      setMeetingType(selectedBatch.meeting_type || "online");
+    } catch (err) {
+      console.error("Get Edit Batch API error:", err.response?.data || err);
+      alert(err.response?.data?.message || "Unable to load batch details.");
+    }
+  };
   useEffect(() => {
-    const fetchBatches = async () => {
-      try {
-        const data = await getAllBatches();
-
-        setBatches(
-          (data.batches?.data || []).map((batch) => ({
-            ...batch,
-            batchName: batch.batch_name,
-            courseProgram: batch.course?.title || "N/A",
-            commencementDate: batch.start_date?.split("T")[0],
-            graduationDate: batch.end_date?.split("T")[0],
-            rosterCount: batch.capacity,
-            status: batch.status || "Active",
-          })),
-        );
-      } catch (err) {
-        console.error("Batches API error:", err);
-      }
-    };
-
     fetchBatches();
-  }, []);
+  }, [fetchBatches]);
   useEffect(() => {
     const fetchCreateBatchData = async () => {
       try {
@@ -267,6 +289,13 @@ function Batches() {
                               >
                                 <i className="bi bi-trash"></i>
                               </button>
+                              <button
+                                className="btn btn-success btn-sm"
+                                onClick={() => handleCompleteBatch(batch.id)}
+                                disabled={batch.status === "Completed"}
+                              >
+                                Complete
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -293,6 +322,12 @@ function Batches() {
         setGraduationDate={setGraduationDate}
         addBatch={addBatch}
         courses={courses}
+        capacity={capacity}
+        setCapacity={setCapacity}
+        batchStatus={batchStatus}
+        setBatchStatus={setBatchStatus}
+        meetingType={meetingType}
+        setMeetingType={setMeetingType}
       />
     </>
   );

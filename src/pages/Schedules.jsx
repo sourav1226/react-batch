@@ -183,7 +183,7 @@ function Schedules() {
     };
   }, [batchId]);
 
-  
+
   useEffect(() => {
     if (!batchId) return;
 
@@ -677,6 +677,8 @@ function Schedules() {
                   </div>
 
                   <div className="card-body">
+                    {createError && <div className="alert alert-danger" role="alert">{createError}</div>}
+                    {createSuccess && <div className="alert alert-success" role="status">{createSuccess}</div>}
                     <form onSubmit={handleCreateSchedule}>
                       <div className="row g-3">
                         <div className="col-md-6">
