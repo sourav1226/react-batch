@@ -1,6 +1,98 @@
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import "./MigrationHub.css";
+import {
+  loadMigrationProgress,
+  runMigrations,
+  saveMigrationProgress,
+  syncDatabaseFromOneDrive,
+  syncTeamsRecordings,
+} from "../api/migrationHubApi";
+
+function MigrationHubApiControls() {
+  const [progress, setProgress] = useState(null);
+  const [payloadText, setPayloadText] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [activeOperation, setActiveOperation] = useState("");
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+
+  const loadProgress = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await loadMigrationProgress();
+      setProgress(response);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || requestError.message || "Could not load migration progress.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadProgress(); }, [loadProgress]);
+
+  const runOperation = async (name, operation) => {
+    setActiveOperation(name);
+    setError("");
+    setResult(null);
+    try {
+      const response = await operation();
+      setResult({ operation: name, response });
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || requestError.message || `${name} failed.`);
+    } finally {
+      setActiveOperation("");
+    }
+  };
+
+  const saveProgress = async (event) => {
+    event.preventDefault();
+    let payload;
+    try {
+      payload = JSON.parse(payloadText);
+    } catch {
+      setError("Enter valid JSON for the migration progress request body.");
+      return;
+    }
+    await runOperation("Save migration progress", () => saveMigrationProgress(payload));
+  };
+
+  return (
+    <div className="glass-panel mb-3">
+      <h6 className="text-white fw-bold mb-3">API Operations</h6>
+      <div className="d-flex flex-wrap gap-2 mb-3">
+        <button className="btn btn-sm btn-outline-light" disabled={Boolean(activeOperation)} onClick={() => runOperation("Run migrations", runMigrations)}>
+          {activeOperation === "Run migrations" ? "Running..." : "Run migrations"}
+        </button>
+        <button className="btn btn-sm btn-outline-light" disabled={Boolean(activeOperation)} onClick={() => runOperation("Sync Teams recordings", syncTeamsRecordings)}>
+          {activeOperation === "Sync Teams recordings" ? "Syncing..." : "Sync Teams recordings"}
+        </button>
+        <button className="btn btn-sm btn-outline-light" disabled={Boolean(activeOperation)} onClick={() => runOperation("Sync database from OneDrive", syncDatabaseFromOneDrive)}>
+          {activeOperation === "Sync database from OneDrive" ? "Syncing..." : "Sync database from OneDrive"}
+        </button>
+        <button className="btn btn-sm btn-outline-info" disabled={loading || Boolean(activeOperation)} onClick={loadProgress}>
+          {loading ? "Loading..." : "Reload progress"}
+        </button>
+      </div>
+      {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
+      {result && <pre className="bg-dark text-light border rounded p-3 small text-wrap">{JSON.stringify(result, null, 2)}</pre>}
+      <div className="mb-3">
+        <div className="small text-secondary mb-1">Migration progress response</div>
+        {loading && progress === null ? <div className="text-secondary">Loading...</div> : progress !== null ?
+          <pre className="bg-dark text-light border rounded p-3 small text-wrap">{JSON.stringify(progress, null, 2)}</pre> :
+          !error && <div className="text-secondary">No progress response.</div>}
+      </div>
+      <form onSubmit={saveProgress}>
+        <label htmlFor="migration-save-payload" className="form-label small text-secondary">Save progress request JSON</label>
+        <textarea id="migration-save-payload" className="form-control form-control-sm mb-2" rows="3" value={payloadText} onChange={(event) => setPayloadText(event.target.value)} placeholder='Enter the documented JSON request body' />
+        <button type="submit" className="btn btn-sm btn-primary" disabled={Boolean(activeOperation) || !payloadText.trim()}>
+          {activeOperation === "Save migration progress" ? "Saving..." : "Save progress"}
+        </button>
+      </form>
+    </div>
+  );
+}
 
 function MigrationHub() {
   return (
@@ -113,6 +205,7 @@ function MigrationHub() {
 
         {/* <!-- Main Inner Content Wrapper --> */}
         <div className="content-wrapper" style={{backgroundColor: "var(--bg-dark)"}}>
+          <MigrationHubApiControls />
           
           {/* <!-- Statistics Cards Grid Dark --> */}
           <div className="stats-grid-dark">

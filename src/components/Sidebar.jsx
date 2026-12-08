@@ -30,6 +30,7 @@ const navSections = [
       { to: "/admin/students", icon: "bi-people", label: "Students Directory", end: false },
       { to: "/admin/logs", icon: "bi-journal-text", label: "Audit Logs", end: false },
       { to: "/admin/status", icon: "bi-hdd-network", label: "System Status", end: false },
+      { to: "/admin/roles", icon: "bi-shield-lock", label: "Roles & Permissions", end: false},
     ],
   },
 ];

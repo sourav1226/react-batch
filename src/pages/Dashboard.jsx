@@ -3,7 +3,54 @@ import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { logout } from "../redux/slices/authSlice";
 import Sidebar from "../components/Sidebar";
+import { useEffect, useState } from "react";
+import { getDashboard } from "../api/dashboardAdminApi";
 
+function DashboardApiData() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    getDashboard()
+      .then((result) => {
+        if (active) setData(result);
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(
+            requestError.response?.data?.message ||
+            requestError.message ||
+            "Could not load dashboard data."
+          );
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <div className="card shadow-sm mb-3">
+      <div className="card-header bg-white fw-semibold">
+        Dashboard data
+      </div>
+      <div className="card-body">
+        {error ? (
+          <div className="text-danger" role="alert">{error}</div>
+        ) : data === null ? (
+          <div className="text-muted">Loading dashboard data...</div>
+        ) : (
+          <pre className="mb-0 small text-wrap">
+            {JSON.stringify(data, null, 2)}
+          </pre>
+        )}
+      </div>
+    </div>
+  );
+}
 function Dashboard()
 {
     const dispatch = useDispatch();
@@ -124,7 +171,7 @@ function Dashboard()
 
                     {/* Main Inner Content Wrapper */}
                     <div className="content-wrapper">
-                    
+                    <DashboardApiData />
                     {/* Live Classes Banner widget */}
                     <div className="row mb-3" id="live-banner-row">
                         <div className="col-12">
